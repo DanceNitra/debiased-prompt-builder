@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Debiased Prompt Builder — Behavioral Economics for AI Agents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #0a0a0b;
+    --muted: #71717a;
+    --border: #e4e4e7;
+    --accent: #18181b;
+    --accent-hover: #27272a;
+    --code-bg: #f4f4f5;
+    --green: #16a34a;
+    --amber: #d97706;
+    --red: #dc2626;
+    --pill-bg: #f4f4f5;
+    --shadow: 0 1px 3px 0 rgba(0,0,0,0.1), 0 1px 2px -1px rgba(0,0,0,0.1);
+    --shadow-lg: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container { max-width: 960px; margin: 0 auto; padding: 48px 24px; }
+
+  /* ── HEADER ── */
+  header { margin-bottom: 48px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--pill-bg); border-radius: 9999px;
+    padding: 4px 12px; font-size: 13px; font-weight: 500;
+    color: var(--muted); margin-bottom: 16px;
+  }
+  .badge span { color: var(--accent); }
+  h1 { font-size: 36px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 12px; }
+  h1 em { font-style: normal; color: var(--muted); }
+  .subtitle { font-size: 16px; color: var(--muted); max-width: 640px; line-height: 1.6; }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 24px;
+    margin-bottom: 24px;
+    transition: box-shadow 0.2s;
+  }
+  .card:hover { box-shadow: var(--shadow-lg); }
+  .card-title {
+    font-size: 14px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--muted); margin-bottom: 16px;
+  }
+
+  /* ── ROLE SELECTOR ── */
+  .role-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .role-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 20px 16px;
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .role-btn:hover { border-color: var(--accent); }
+  .role-btn.active { border-color: var(--accent); background: var(--code-bg); }
+  .role-icon { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .role-label { font-size: 14px; font-weight: 500; }
+  .role-count { font-size: 12px; color: var(--muted); }
+
+  /* ── TASK SELECTOR ── */
+  .task-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .task-btn {
+    padding: 12px 16px;
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .task-btn:hover { border-color: var(--accent); }
+  .task-btn.active { border-color: var(--accent); background: var(--code-bg); }
+
+  /* ── RISK TOGGLE ── */
+  .risk-row { display: flex; gap: 8px; }
+  .risk-btn {
+    padding: 8px 16px;
+    border: 2px solid var(--border);
+    border-radius: 9999px;
+    background: var(--bg);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .risk-btn:hover { border-color: var(--accent); }
+  .risk-btn.active { border-color: var(--accent); background: var(--code-bg); }
+  .risk-btn[data-level="conservative"] { color: var(--green); }
+  .risk-btn[data-level="aggressive"] { color: var(--red); }
+
+  /* ── TEXTAREA ── */
+  textarea {
+    width: 100%; min-height: 80px;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    resize: vertical;
+    transition: border-color 0.15s;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+
+  /* ── TOOL PREVIEW ── */
+  .tool-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tool-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--pill-bg); border-radius: 9999px;
+    padding: 4px 12px; font-size: 13px; color: var(--muted);
+  }
+  .tool-pill .idx { font-weight: 600; color: var(--accent); }
+
+  /* ── GENERATE BUTTON ── */
+  .generate-btn {
+    width: 100%; padding: 14px 24px;
+    background: var(--accent); color: white;
+    border: none; border-radius: var(--radius-sm);
+    font-family: inherit; font-size: 16px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .generate-btn:hover { background: var(--accent-hover); }
+  .generate-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── OUTPUT ── */
+  .output-area.hidden { display: none; }
+
+  .bias-report { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 24px; }
+  .bias-item {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  }
+  .bias-status {
+    width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0;
+  }
+  .bias-status.mitigated { background: var(--green); }
+  .bias-status.managed { background: var(--amber); }
+  .bias-status.active { background: var(--red); }
+  .bias-name { font-size: 13px; font-weight: 600; display: block; }
+  .bias-detail { font-size: 12px; color: var(--muted); display: block; margin-top: 2px; }
+
+  .prompt-output {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 20px;
+    font-family: 'SF Mono', 'Menlo', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 600px;
+    overflow-y: auto;
+    position: relative;
+  }
+
+  .copy-btn {
+    position: absolute; top: 12px; right: 12px;
+    padding: 6px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    z-index: 1;
+  }
+  .copy-btn:hover { background: var(--code-bg); }
+
+  .stats-row { display: flex; gap: 24px; margin-top: 16px; }
+  .stat { font-size: 13px; color: var(--muted); }
+  .stat strong { color: var(--fg); }
+
+  /* ── FOOTER ── */
+  footer { margin-top: 64px; text-align: center; font-size: 13px; color: var(--muted); }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  @media (max-width: 640px) {
+    .container { padding: 24px 16px; }
+    h1 { font-size: 28px; }
+    .role-grid, .task-grid { grid-template-columns: 1fr; }
+    .bias-report { grid-template-columns: 1fr; }
+    .risk-row { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- HEADER -->
+  <header>
+    <div class="badge">
+      <span>&#9670;</span> Bridge #2 — Behavioral Economics × Prompt Engineering
+    </div>
+    <h1>Debiased <em>Prompt Builder</em></h1>
+    <p class="subtitle">
+      Every prompt is a choice architecture. Every agent is a bounded rational actor.
+      This tool applies 8 behavioral-economic principles to generate optimized agent system prompts
+      that mitigate anchoring, confirmation bias, escalation of commitment, overconfidence,
+      loss aversion, framing effects, and feedback delay.
+    </p>
+  </header>
+
+  <!-- ROLE SELECTOR -->
+  <div class="card" id="role-card">
+    <div class="card-title">Choose Agent Role</div>
+    <div class="role-grid" id="role-grid"></div>
+  </div>
+
+  <!-- TASK SELECTOR -->
+  <div class="card" id="task-card">
+    <div class="card-title">Choose Task Type</div>
+    <div class="task-grid" id="task-grid"></div>
+  </div>
+
+  <!-- RISK TOLERANCE -->
+  <div class="card">
+    <div class="card-title">Risk Tolerance</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">
+      Conservative = stricter constraints, more verification steps.
+      Aggressive = faster execution, fewer guardrails.
+    </p>
+    <div class="risk-row" id="risk-row">
+      <button class="risk-btn active" data-level="balanced">Balanced</button>
+      <button class="risk-btn" data-level="conservative">Conservative</button>
+      <button class="risk-btn" data-level="aggressive">Aggressive</button>
+    </div>
+  </div>
+
+  <!-- TASK DESCRIPTION -->
+  <div class="card">
+    <div class="card-title">Task Description <span style="font-weight:400;text-transform:none;color:var(--muted)">(optional)</span></div>
+    <textarea id="task-desc" placeholder="Describe what the agent needs to do... e.g., 'Find and fix the race condition in the cache service'"></textarea>
+  </div>
+
+  <!-- TOOL ORDER PREVIEW -->
+  <div class="card">
+    <div class="card-title">Corrected Tool Order <span style="font-weight:400;text-transform:none;color:var(--muted)">(anti-anchoring: high-value tools listed first)</span></div>
+    <div class="tool-list" id="tool-preview"></div>
+  </div>
+
+  <!-- GENERATE -->
+  <button class="generate-btn" id="generate-btn">Generate Debiased Prompt</button>
+
+  <!-- OUTPUT -->
+  <div class="output-area hidden" id="output-area" style="margin-top:32px;">
+
+    <div class="card">
+      <div class="card-title">Bias Mitigation Report</div>
+      <div class="bias-report" id="bias-report"></div>
+    </div>
+
+    <div class="card" style="position:relative;">
+      <div class="card-title">Generated Prompt</div>
+      <div class="prompt-output" id="prompt-output">
+        <button class="copy-btn" id="copy-btn" onclick="copyPrompt()">Copy</button>
+        <span id="prompt-text"></span>
+      </div>
+      <div class="stats-row" id="stats-row"></div>
+    </div>
+
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <p>Built from <a href="https://github.com/DanceNitra/debiased-prompt-builder" target="_blank">Behavioral Economics × Prompt Engineering</a> — Bridge #2 of the Vault Cross-Domain Publication Series.</p>
+    <p style="margin-top:4px;">Sources: Kahneman & Tversky (Prospect Theory), Thaler & Sunstein (Nudge Theory), Tversky & Kahneman (Heuristics & Biases).</p>
+  </footer>
+
+</div>
+
+<script src="js/engine.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  // ── STATE ──
+  var state = {
+    role: 'coder',
+    task: 'debugging',
+    riskTolerance: 'balanced'
+  };
+
+  // ── DOM REFS ──
+  var roleGrid = document.getElementById('role-grid');
+  var taskGrid = document.getElementById('task-grid');
+  var riskRow = document.getElementById('risk-row');
+  var toolPreview = document.getElementById('tool-preview');
+  var taskDesc = document.getElementById('task-desc');
+  var generateBtn = document.getElementById('generate-btn');
+  var outputArea = document.getElementById('output-area');
+  var biasReport = document.getElementById('bias-report');
+  var promptText = document.getElementById('prompt-text');
+  var statsRow = document.getElementById('stats-row');
+
+  // ── RENDER ROLES ──
+  function renderRoles() {
+    var html = '';
+    var roles = BiasEngine.ROLES;
+    Object.keys(roles).forEach(function(key) {
+      var r = roles[key];
+      var taskCount = BiasEngine.TASKS[key].length;
+      var active = key === state.role ? 'active' : '';
+      html += '<button class="role-btn ' + active + '" data-role="' + key + '">';
+      html += '  <div class="role-icon">' + r.icon + '</div>';
+      html += '  <div class="role-label">' + r.label + '</div>';
+      html += '  <div class="role-count">' + taskCount + ' task types</div>';
+      html += '</button>';
+    });
+    roleGrid.innerHTML = html;
+  }
+
+  // ── RENDER TASKS ──
+  function renderTasks() {
+    var tasks = BiasEngine.TASKS[state.role] || [];
+    var html = '';
+    tasks.forEach(function(key) {
+      var r = BiasEngine.RULES[state.role] && BiasEngine.RULES[state.role][key];
+      var name = r ? r.name : key;
+      var active = key === state.task ? 'active' : '';
+      html += '<button class="task-btn ' + active + '" data-task="' + key + '">' + name + '</button>';
+    });
+    taskGrid.innerHTML = html;
+    if (tasks.indexOf(state.task) === -1) {
+      state.task = tasks[0] || 'debugging';
+      renderTasks();
+    }
+  }
+
+  // ── RENDER TOOL PREVIEW ──
+  function renderTools() {
+    var tools = BiasEngine.getAdjustedToolOrder(state.role, BiasEngine.ROLES[state.role].tools);
+    var html = tools.map(function(t, i) {
+      return '<div class="tool-pill"><span class="idx">' + (i + 1) + '</span>' + t.replace(/_/g, ' ') + '</div>';
+    }).join('');
+    toolPreview.innerHTML = html;
+  }
+
+  // ── GENERATE ──
+  function generate() {
+    var result = BiasEngine.generatePrompt(state.role, state.task, taskDesc.value, {
+      riskTolerance: state.riskTolerance,
+      tools: BiasEngine.ROLES[state.role].tools
+    });
+
+    if (result.error) {
+      promptText.textContent = 'Error: ' + result.error;
+      return;
+    }
+
+    // Bias report
+    var reportHtml = '';
+    result.biasReport.forEach(function(item) {
+      reportHtml += '<div class="bias-item">';
+      reportHtml += '  <div class="bias-status ' + item.status + '"></div>';
+      reportHtml += '  <div>';
+      reportHtml += '    <span class="bias-name">' + item.bias + '  <span style="font-size:11px;color:' +
+        (item.status === 'mitigated' ? 'var(--green)' : 'var(--amber)') + '">' +
+        item.status.toUpperCase() + '</span></span>';
+      reportHtml += '    <span class="bias-detail">' + item.detail + '</span>';
+      reportHtml += '  </div>';
+      reportHtml += '</div>';
+    });
+    biasReport.innerHTML = reportHtml;
+
+    // Prompt output
+    promptText.textContent = result.prompt;
+
+    // Stats
+    statsRow.innerHTML =
+      '<div class="stat"><strong>' + result.length + '</strong> characters</div>' +
+      '<div class="stat"><strong>' + result.biasReport.length + '</strong> biases mitigated</div>' +
+      '<div class="stat">Risk: <strong>' + state.riskTolerance + '</strong></div>';
+
+    // Show output
+    outputArea.classList.remove('hidden');
+  }
+
+  // ── EVENTS ──
+
+  // Role selection
+  roleGrid.addEventListener('click', function(e) {
+    var btn = e.target.closest('.role-btn');
+    if (!btn) return;
+    var role = btn.getAttribute('data-role');
+    if (role === state.role) return;
+    state.role = role;
+    state.task = BiasEngine.TASKS[role][0];
+    renderRoles();
+    renderTasks();
+    renderTools();
+    outputArea.classList.add('hidden');
+  });
+
+  // Task selection
+  taskGrid.addEventListener('click', function(e) {
+    var btn = e.target.closest('.task-btn');
+    if (!btn) return;
+    state.task = btn.getAttribute('data-task');
+    renderTasks();
+    outputArea.classList.add('hidden');
+  });
+
+  // Risk selection
+  riskRow.addEventListener('click', function(e) {
+    var btn = e.target.closest('.risk-btn');
+    if (!btn) return;
+    state.riskTolerance = btn.getAttribute('data-level');
+    document.querySelectorAll('.risk-btn').forEach(function(b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    outputArea.classList.add('hidden');
+  });
+
+  // Generate
+  generateBtn.addEventListener('click', generate);
+
+  // Copy
+  window.copyPrompt = function() {
+    var text = promptText.textContent;
+    navigator.clipboard.writeText(text).then(function() {
+      var btn = document.getElementById('copy-btn');
+      btn.textContent = 'Copied!';
+      setTimeout(function() { btn.textContent = 'Copy'; }, 2000);
+    });
+  };
+
+  // ── INIT ──
+  renderRoles();
+  renderTasks();
+  renderTools();
+
+})();
+</script>
+
+</body>
+</html>
